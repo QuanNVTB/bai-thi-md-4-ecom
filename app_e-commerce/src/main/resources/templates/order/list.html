@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Danh sách đơn hàng</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background-color: #f9f9f9; }
+    h2 { text-align: center; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; background-color: #fff; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 10px; text-align: center; }
+    th { background-color: #007BFF; color: #fff; }
+    tr:nth-child(even) { background-color: #f2f2f2; }
+    button.edit-btn, button.filter-btn, button.top-btn { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; }
+    button.edit-btn { background-color: #28a745; color: #fff; }
+    button.edit-btn:hover { background-color: #218838; }
+    button.filter-btn, button.top-btn { background-color: #17a2b8; color: #fff; margin-left: 10px; }
+    button.filter-btn:hover, button.top-btn:hover { background-color: #117a8b; }
+    .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); }
+    .modal-content { background-color: #fff; margin: 10% auto; padding: 20px; border-radius: 8px; width: 400px; position: relative; }
+    .close { position: absolute; right: 10px; top: 10px; font-size: 20px; font-weight: bold; cursor: pointer; }
+    .pagination { margin-top: 20px; text-align: center; }
+    .pagination a { margin: 0 5px; text-decoration: none; color: #007BFF; }
+    .pagination span { margin: 0 5px; }
+    .filter-section { margin-bottom: 20px; text-align: center; }
+    .filter-section input { padding: 5px; width: 120px; }
+  </style>
+</head>
+<body>
+<h2>Danh sách đơn hàng</h2>
+
+<!-- Lọc theo thời gian -->
+<div class="filter-section">
+  <form th:action="@{/orders/filter}" method="get" onsubmit="return validateDateFilter()">
+    <label>Ngày bắt đầu:</label>
+    <input type="text" id="startDate" name="startDate" placeholder="dd/MM/yyyy">
+    <label>Ngày kết thúc:</label>
+    <input type="text" id="endDate" name="endDate" placeholder="dd/MM/yyyy">
+    <button type="submit" class="filter-btn">Xem</button>
+  </form>
+</div>
+
+<!-- Xem top đơn hàng theo tổng tiền -->
+<form th:action="@{/orders/top}" method="post">
+  <label>Số lượng top:</label>
+  <input type="number" name="limit" min="1">
+  <button type="submit">Xem top</button>
+</form>
+
+<table>
+  <thead>
+  <tr>
+    <th>STT</th>
+    <th>Mã đơn hàng</th>
+    <th>Tên sản phẩm</th>
+    <th>Giá sản phẩm</th>
+    <th>Loại sản phẩm</th>
+    <th>Ngày mua</th>
+    <th>Số lượng</th>
+    <th>Tổng tiền</th>
+    <th>Chỉnh sửa</th>
+  </tr>
+  </thead>
+  <tbody>
+  <tr th:each="order, stat : ${orders.content}">
+    <td th:text="${stat.index + 1}">1</td>
+    <td th:text="${order.id}">DH001</td>
+    <td th:text="${order.product.name}">Sản phẩm A</td>
+    <td th:text="${T(java.lang.String).format('%,.0f', order.product.price)}">1,000,000</td>
+    <td th:text="${order.product.category.name}">Loại A</td>
+    <td th:text="${#temporals.format(order.buyDate, 'dd/MM/yyyy')}">01/01/2025</td>
+    <td th:text="${order.quantity}">1</td>
+    <td th:text="${T(java.lang.String).format('%,.0f', order.product.price * order.quantity)}">1,000,000</td>
+    <td>
+      <a class="edit-bnt" th:href="@{/orders/edit/{id}(id=${order.id})}">sửa</a>
+    </td>
+  </tr>
+  </tbody>
+</table>
+
+<div class="pagination">
+  <span th:text="'Page ' + (${orders.number + 1}) + ' of ' + ${orders.totalPages}">Page 1 of 2</span>
+  <div th:if="${orders.hasPrevious()}">
+    <a th:href="@{/orders(page=${orders.number - 1})}">Previous</a>
+  </div>
+  <div th:if="${orders.hasNext()}">
+    <a th:href="@{/orders(page=${orders.number + 1})}">Next</a>
+  </div>
+</div>
+
+<!-- Popup modal chỉnh sửa -->
+<div id="editModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <h3>Chỉnh sửa đơn hàng</h3>
+    <form id="editForm" th:action="@{/orders/edit}" method="post">
+      <input type="hidden" name="id" id="orderId">
+      <div>
+        <label>Số lượng:</label>
+        <input type="number" name="quantity" id="orderQuantity" min="1">
+      </div>
+      <br>
+      <button type="submit">Lưu</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Popup modal
+  function openModal(button) {
+    const orderId = button.getAttribute('data-id');
+    document.getElementById('orderId').value = orderId;
+    const row = button.closest('tr');
+    const quantity = row.querySelector('td:nth-child(7)').innerText;
+    document.getElementById('orderQuantity').value = quantity;
+    document.getElementById('editModal').style.display = 'block';
+  }
+  function closeModal() {
+    document.getElementById('editModal').style.display = 'none';
+  }
+  window.onclick = function(event) {
+    const modal = document.getElementById('editModal');
+    if (event.target === modal) closeModal();
+  }
+
+  // Validate ngày tháng
+  function validateDateFilter() {
+    const start = document.getElementById('startDate').value;
+    const end = document.getElementById('endDate').value;
+    const regex = /^\d{2}\/\d{2}\/\d{4}$/;
+    if(!regex.test(start) || !regex.test(end)) {
+      alert('Ngày phải đúng định dạng dd/MM/yyyy');
+      return false;
+    }
+    const startDate = new Date(start.split('/').reverse().join('-'));
+    const endDate = new Date(end.split('/').reverse().join('-'));
+    if(startDate > endDate) {
+      alert('Ngày kết thúc phải lớn hơn ngày bắt đầu');
+      return false;
+    }
+    return true;
+  }
+
+  // Validate top số lượng
+  function validateTopCount() {
+    const count = document.getElementById('topCount').value;
+    if(count < 1) {
+      alert('Số lượng phải lớn hơn 0');
+      return false;
+    }
+    return true;
+  }
+</script>
+</body>
+</html>
